@@ -1,0 +1,54 @@
+import pandas as pd
+import streamlit as st
+from sklearn.cluster import KMeans
+from sklearn.preprocessing import StandardScaler
+
+st.title("Segment Studio")
+
+# ---------- Step 1: load the data ----------
+st.header("Step 1: The data")
+df = pd.read_csv("iris.csv")
+st.dataframe(df)
+
+# remove the labels (Species) and the row number (Id)
+df_features = df.drop(columns=["Id", "Species"])
+
+# normalization
+scaler = StandardScaler()
+df_scaled = pd.DataFrame(scaler.fit_transform(df_features), columns=df_features.columns)
+
+# ---------- Step 2: Elbow method ----------
+st.header("Step 2: Elbow method")
+k_min = st.number_input("Minimum K", min_value=1, value=1)
+k_max = st.number_input("Maximum K", min_value=1, value=10)
+
+wcss = []
+for k in range(k_min, k_max + 1):
+    kmeans = KMeans(n_clusters=k, random_state=42, n_init=10)
+    kmeans.fit(df_scaled)
+    wcss.append(kmeans.inertia_)
+
+elbow = pd.DataFrame({"K": range(k_min, k_max + 1), "WCSS": wcss})
+st.dataframe(elbow)
+st.line_chart(elbow, x="K", y="WCSS")
+
+# ---------- Step 3: create the clusters ----------
+st.header("Step 3: Create the clusters")
+k = st.number_input("Number of clusters (K)", min_value=1, value=3)
+
+if st.button("Create clusters"):
+    kmeans = KMeans(n_clusters=k, random_state=42, n_init=10)
+    df["cluster"] = kmeans.fit_predict(df_scaled)
+
+    # cluster sizes
+    cluster_sizes = df["cluster"].value_counts().sort_index()
+    clusters = cluster_sizes.reset_index()
+    clusters.columns = ["cluster_id", "count"]
+    clusters["name"] = ""
+    clusters["description"] = ""
+    st.dataframe(clusters)
+
+    # research groups: the average of every feature in each cluster
+    cluster_means = df.groupby("cluster")[df_features.columns].mean()
+    st.write("Feature means by cluster:")
+    st.dataframe(cluster_means)
